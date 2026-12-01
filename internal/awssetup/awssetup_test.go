@@ -82,12 +82,14 @@ func TestWriteRejectsUnsafeLocations(t *testing.T) {
 }
 
 func TestScriptsParse(t *testing.T) {
-	for _, s := range []string{"assets/opensearch-on-aws.sh", "assets/bootstrap-opensearch.sh"} {
+	for _, s := range []string{"assets/opensearch-on-aws.sh", "assets/bootstrap-opensearch.sh", "assets/local-setup.sh", "assets/common.sh"} {
 		if out, err := exec.Command("bash", "-n", s).CombinedOutput(); err != nil {
 			t.Errorf("bash -n %s: %v\n%s", s, err, out)
 		}
 		if _, err := exec.LookPath("shellcheck"); err == nil {
-			if out, err := exec.Command("shellcheck", "-s", "bash", s).CombinedOutput(); err != nil {
+			// -x with the script's own directory follows `source common.sh`, so
+			// variables defined in one file and read in the other are not flagged.
+			if out, err := exec.Command("shellcheck", "-s", "bash", "-x", "-P", "SCRIPTDIR", s).CombinedOutput(); err != nil {
 				t.Errorf("shellcheck %s:\n%s", s, out)
 			}
 		}
@@ -339,7 +341,7 @@ esac`
 }
 
 func TestEC2ImageDiscoveryAndReuse(t *testing.T) {
-	// The catalogue returns an image whose name matches the requested release, so a
+	// The catalog returns an image whose name matches the requested release, so a
 	// selection for 26.04 is exercised as well as 24.04.
 	discover := func(t *testing.T, release string) (string, string, error) {
 		dir := t.TempDir()
@@ -624,7 +626,7 @@ func destroyFixture(t *testing.T) (dir, prelude string) {
 		save_env "$SETTINGS" "${SETTINGS_KEYS[@]}"; save_env "$SECRETS" "${SECRET_KEYS[@]}"
 		write_credentials
 		`
-	// Materialise the files the way a real run would, so tests can read them before
+	// Materialize the files the way a real run would, so tests can read them before
 	// running destroy.
 	if out, err := bashIn(t, "opensearch-on-aws.sh", "", prelude, "D="+dir); err != nil {
 		t.Fatalf("fixture setup failed: %v\n%s", err, out)
